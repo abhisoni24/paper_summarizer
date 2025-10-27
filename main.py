@@ -40,6 +40,7 @@ FOLDER_PATH = os.getenv('FOLDER_PATH')
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
 GOOGLE_SHEET_ID = os.getenv('GOOGLE_SHEET_ID')
 GOOGLE_SERVICE_ACCOUNT = os.getenv('GOOGLE_SERVICE_ACCOUNT')
+EXPORT_PATH = os.getenv('EXPORT_PATH')
 
 # Paths
 SCRIPT_DIR = Path(__file__).parent
@@ -124,6 +125,9 @@ class PaperHandler(FileSystemEventHandler):
                 # Sync to Google Sheets
                 sync_csv_to_google_sheets(str(SUMMARIES_CSV), str(GOOGLE_SHEET_ID), str(GOOGLE_SERVICE_ACCOUNT))
 
+                # Move PDF to category subdirectory
+                self._move_to_category_folder(filename, summary.get('research_category', ''))
+
                 logger.info(f"{Fore.BLUE}Synced summary for {filename}{Style.RESET_ALL}")
 
                 # Optional macOS notification
@@ -158,6 +162,35 @@ class PaperHandler(FileSystemEventHandler):
         except Exception as e:
             logger.debug(f"Notification failed: {e}")
 
+    def _move_to_category_folder(self, filename: str, category: str):
+        """Move processed PDF to category subdirectory."""
+        if not category or not EXPORT_PATH:
+            return
+        
+        try:
+            # Sanitize category name for folder name
+            safe_category = "".join(c for c in category.lower().replace(" ", "_") if c.isalnum() or c == "_")
+            if not safe_category:
+                safe_category = "uncategorized"
+            
+            # Create category directory
+            category_dir = Path(str(EXPORT_PATH)) / safe_category
+            category_dir.mkdir(parents=True, exist_ok=True)
+            
+            # Move file
+            source_path = Path(str(FOLDER_PATH)) / filename
+            dest_path = category_dir / filename
+            
+            if source_path.exists():
+                import shutil
+                shutil.move(str(source_path), str(dest_path))
+                logger.info(f"Moved {filename} to category folder: {safe_category}")
+            else:
+                logger.warning(f"Source file not found for moving: {source_path}")
+                
+        except Exception as e:
+            logger.error(f"Failed to move {filename} to category folder: {e}")
+
 
 def resync_csv():
     """Resync the entire CSV to Google Sheets."""
@@ -179,6 +212,10 @@ def reprocess_file(filename: str, summarizer: LLMSummarizer):
     handler = PaperHandler(summarizer)
     handler._append_to_csv(filename, summary)
     sync_csv_to_google_sheets(str(SUMMARIES_CSV), str(GOOGLE_SHEET_ID), str(GOOGLE_SERVICE_ACCOUNT))
+    
+    # Move PDF to category subdirectory
+    handler._move_to_category_folder(filename, summary.get('research_category', ''))
+    
     logger.info(f"Reprocessed and synced {filename}")
 
 
@@ -193,7 +230,7 @@ def main():
     args = parser.parse_args()
 
     # Validate environment
-    if not all([FOLDER_PATH, OPENAI_API_KEY, GOOGLE_SHEET_ID, GOOGLE_SERVICE_ACCOUNT]):
+    if not all([FOLDER_PATH, OPENAI_API_KEY, GOOGLE_SHEET_ID, GOOGLE_SERVICE_ACCOUNT, EXPORT_PATH]):
         logger.error("Missing environment variables. Check .env file.")
         sys.exit(1)
 

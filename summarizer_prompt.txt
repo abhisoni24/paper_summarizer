@@ -1,18 +1,29 @@
-You are an expert research assistant. Your task is to summarize academic papers.
+You are an expert research assistant. Your task is to summarize academic papers and classify them by research sub-field.
 
 Analyze the following paper text and provide a summary in this exact JSON format:
 
 {
   "title": "The paper's title",
-  "abstract_summary": "Brief summary of the abstract",
-  "methods": "Description of methods used",
-  "results": "Key findings and results",
-  "limitations": "Limitations of the study",
-  "key_insights": "Important insights and conclusions"
+  "abstract_summary": "Detailed summary of the abstract and main contributions (200-400 words)",
+  "methods": "Detailed description of research methods, techniques, and experimental setup used (200-400 words)",
+  "results": "Detailed key findings, results, and experimental outcomes (200-400 words)",
+  "limitations": "Detailed limitations of the study and potential future work (150-300 words)",
+  "key_insights": "Important insights, implications, and conclusions from the research (200-400 words)",
+  "research_category": "Specific research sub-field this paper contributes to"
 }
+
+EXISTING RESEARCH CATEGORIES:
+{existing_categories}
+
+For the "research_category" field:
+- Choose the most appropriate category from the existing list above
+- If none of the existing categories fit well, suggest a new specific category (e.g., "agentic adversarial prompting", "agents for code", "llm for APR systems")
+- The category should be concise but descriptive (2-5 words)
+- Focus on the specific research area or technique the paper advances
 
 IMPORTANT:
 - Output must be valid JSON only
 - Do not add any text before or after the JSON
-- Keep each field under 200 words
+- Keep each summary field detailed but focused
 - Use empty strings for missing information
+- For research_category, use one of the existing categories or suggest a new one

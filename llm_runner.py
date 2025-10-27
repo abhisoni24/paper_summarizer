@@ -64,7 +64,14 @@ class LLMSummarizer:
         """Load the summarization prompt."""
         try:
             with open("summarizer_prompt.txt", "r") as f:
-                return f.read().strip()
+                prompt_template = f.read().strip()
+            
+            # Load existing categories
+            categories = self._load_categories()
+            categories_str = "\n".join(f"- {cat}" for cat in categories)
+            
+            # Insert categories into prompt
+            return prompt_template.replace("{existing_categories}", categories_str)
         except FileNotFoundError:
             logger.warning("Prompt file not found, using default")
             return """Please summarize the following research paper text in JSON format with these exact fields:
@@ -74,9 +81,35 @@ class LLMSummarizer:
   "methods": "Description of methods used",
   "results": "Key results and findings",
   "limitations": "Limitations of the study",
-  "key_insights": "Main insights and contributions"
+  "key_insights": "Main insights and contributions",
+  "research_category": "Research sub-field category"
 }
 Only output valid JSON, no additional text."""
+
+    def _load_categories(self) -> List[str]:
+        """Load research categories from JSON file."""
+        try:
+            with open("research_categories.json", "r") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            logger.warning("Categories file not found, using defaults")
+            return ["general research", "machine learning", "natural language processing"]
+
+    def _save_categories(self, categories: List[str]):
+        """Save research categories to JSON file."""
+        with open("research_categories.json", "w") as f:
+            json.dump(categories, f, indent=2)
+
+    def _handle_new_category(self, category: str):
+        """Handle new category suggestion and update categories list."""
+        if not category or category.lower() in [c.lower() for c in self._load_categories()]:
+            return
+        
+        # Add new category
+        categories = self._load_categories()
+        categories.append(category.lower())
+        self._save_categories(categories)
+        logger.info(f"Added new research category: {category}")
 
     def _initialize_client(self):
         """Initialize OpenAI client."""
@@ -106,7 +139,8 @@ Only output valid JSON, no additional text."""
                 "methods": "Test methods used in the paper.",
                 "results": "Test results from the study.",
                 "limitations": "Test limitations of the research.",
-                "key_insights": "Test key insights gained."
+                "key_insights": "Test key insights gained.",
+                "research_category": "test category"
             }
 
         # Chunk the text if too long (OpenAI has token limits)
@@ -147,8 +181,10 @@ Only output valid JSON, no additional text."""
                     json_str = json_match.group(0)
                     summary = json.loads(json_str)
                     # Validate required fields
-                    required_fields = ["title", "abstract_summary", "methods", "results", "limitations", "key_insights"]
+                    required_fields = ["title", "abstract_summary", "methods", "results", "limitations", "key_insights", "research_category"]
                     if all(field in summary for field in required_fields):
+                        # Handle new category suggestion
+                        self._handle_new_category(summary.get("research_category", ""))
                         return summary
                     else:
                         logger.warning(f"Missing fields in summary: {summary}")
@@ -169,7 +205,8 @@ Only output valid JSON, no additional text."""
             "methods": "",
             "results": "",
             "limitations": "",
-            "key_insights": ""
+            "key_insights": "",
+            "research_category": ""
         }
 
     def _merge_summaries(self, summaries: List[Dict]) -> Dict:
@@ -181,12 +218,13 @@ Only output valid JSON, no additional text."""
                 "methods": "",
                 "results": "",
                 "limitations": "",
-                "key_insights": ""
+                "key_insights": "",
+                "research_category": ""
             }
 
         # Simple merge: take first non-empty for each field
         merged = {}
-        for field in ["title", "abstract_summary", "methods", "results", "limitations", "key_insights"]:
+        for field in ["title", "abstract_summary", "methods", "results", "limitations", "key_insights", "research_category"]:
             for summary in summaries:
                 if summary.get(field, "").strip():
                     merged[field] = summary[field]
@@ -194,7 +232,8 @@ Only output valid JSON, no additional text."""
             else:
                 merged[field] = ""
 
-        # For title, take the first one
+        # For title and research_category, take the first one
         merged["title"] = summaries[0].get("title", "")
+        merged["research_category"] = summaries[0].get("research_category", "")
 
         return merged

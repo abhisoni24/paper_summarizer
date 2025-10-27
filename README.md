@@ -6,6 +6,9 @@ A lightweight macOS automation tool that monitors a folder for new PDF research 
 
 - **Folder Monitoring**: Automatically detects new PDF files in a specified directory
 - **OpenAI API Summarization**: Uses GPT-3.5-turbo for high-quality, fast processing
+- **Detailed Summaries**: Comprehensive analysis with expanded sections (200-400 words each)
+- **Research Categorization**: Automatic classification into research sub-fields with category learning
+- **File Organization**: Automatic sorting of processed PDFs into category-based subdirectories
 - **Structured Output**: JSON-formatted summaries with predefined fields
 - **Google Sheets Sync**: Appends summaries to a Google Sheet
 - **CLI Options**: Resync, reprocess specific files, dry-run mode
@@ -54,6 +57,7 @@ A lightweight macOS automation tool that monitors a folder for new PDF research 
    OPENAI_API_KEY=your_openai_api_key_here
    GOOGLE_SHEET_ID=your_google_sheet_id_here
    GOOGLE_SERVICE_ACCOUNT=path/to/credentials.json
+   EXPORT_PATH=/Users/obby/Documents/processed_papers
    ```
 
 ## Usage
@@ -116,13 +120,31 @@ Summaries are stored in `summaries.csv` with the following columns:
 
 - `filename`: Original PDF filename
 - `title`: Extracted or summarized title
-- `abstract_summary`: Concise abstract summary
-- `methods`: Research methods used
-- `results`: Key findings
-- `limitations`: Study limitations
-- `key_insights`: Main insights
+- `abstract_summary`: Detailed summary of the abstract and main contributions (200-400 words)
+- `methods`: Detailed description of research methods, techniques, and experimental setup (200-400 words)
+- `results`: Detailed key findings, results, and experimental outcomes (200-400 words)
+- `limitations`: Detailed limitations of the study and potential future work (150-300 words)
+- `key_insights`: Important insights, implications, and conclusions from the research (200-400 words)
+- `research_category`: Specific research sub-field this paper contributes to
 
 The CSV is automatically synced to Google Sheets after each new summary.
+
+### File Organization
+
+After processing, PDFs are automatically moved to subdirectories in the `EXPORT_PATH` based on their research category:
+
+```
+EXPORT_PATH/
+├── adversarial_prompting/
+│   ├── paper1.pdf
+│   └── paper2.pdf
+├── automated_program_repair/
+│   └── paper3.pdf
+└── bias_mitigation/
+    └── paper4.pdf
+```
+
+This helps organize your research papers by topic for easier browsing and management.
 
 ## Troubleshooting
 
